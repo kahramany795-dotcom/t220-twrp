@@ -1,0 +1,41 @@
+name: T220 TWRP Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+    - name: Depoyu Kontrol Et
+      uses: actions/checkout@v4
+
+    - name: Sunucuyu Hazırla ve Bağımlılıkları Kur
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev
+        mkdir -p ~/bin
+        curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+        chmod a+x ~/bin/repo
+
+    - name: TWRP Kaynak Kodunu ve Device Tree'yi Çek
+      run: |
+        mkdir twrp && cd twrp
+        ~/bin/repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1 --depth=1
+        ~/bin/repo sync -c -j8 --force-sync --no-clone-bundle --no-tags
+        git clone https://github.com/minimal-manifest-twrp/android_device_samsung_gta7lite.git device/samsung/gta7lite
+
+    - name: TWRP Recovery Derle
+      run: |
+        cd twrp
+        source build/envsetup.sh
+        export ALLOW_MISSING_DEPENDENCIES=true
+        lunch twrp_gta7lite-eng || lunch twrp_gta7lite-userdebug
+        make recoveryimage -j$(nproc)
+
+    - name: TWRP İmajını Çıktı Olarak Kaydet
+      uses: actions/upload-artifact@v4
+      with:
+        name: TWRP_SM-T220_Recovery
+        path: twrp/out/target/product/gta7lite/recovery.img
